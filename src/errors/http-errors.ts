@@ -1,4 +1,4 @@
-import { AppError, type FieldErrors } from "./AppError";
+import { AppError, type FieldErrors } from "./AppError.js";
 
 // 400 - datos mal formados o invalidos (sin ser error de validacion por campo)
 export class BadRequestError extends AppError {

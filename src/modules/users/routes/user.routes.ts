@@ -1,19 +1,22 @@
 import { Router } from "express";
-import { authenticate } from "../../../middlewares/authenticate";
-import { validateQuery } from "../../../middlewares/validate-query";
-import { ListUsersQueryDto, UpdateUserRoleDto } from "../dtos/users.dto";
-import { asyncHandler } from "../../../middlewares/async-handler";
+import { authenticate } from "../../../middlewares/authenticate.js";
+import { validateQuery } from "../../../middlewares/validate-query.js";
+import { ListUsersQueryDto, UpdateUserRoleDto } from "../dtos/users.dto.js";
+import { asyncHandler } from "../../../middlewares/async-handler.js";
 import {
   deleteUserController,
   getUserByIdController,
   listUsersController,
   updateUserRoleController,
-} from "../controllers/user.controller";
-import { requirePermission, requireRole } from "../../../middlewares/authorize";
-import { validateParams } from "../../../middlewares/validate-params";
-import { IdParamDto } from "../../../common/dtos/id-param.dto";
-import { getUserById } from "../services/user.service";
-import { validateDto } from "../../../middlewares/validate-dto";
+} from "../controllers/user.controller.js";
+import {
+  requirePermission,
+  requireRole,
+} from "../../../middlewares/authorize.js";
+import { validateParams } from "../../../middlewares/validate-params.js";
+import { IdParamDto } from "../../../common/dtos/id-param.dto.js";
+import { getUserById } from "../services/user.service.js";
+import { validateDto } from "../../../middlewares/validate-dto.js";
 
 const router = Router();
 

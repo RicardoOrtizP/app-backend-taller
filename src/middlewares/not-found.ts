@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
-import { NotFoundError } from "../errors/http-errors";
+import { NotFoundError } from "../errors/http-errors.js";
 
 /**
  * notFound - ruta que no existe

@@ -1,16 +1,16 @@
 import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
-import { AppError, type FieldErrors } from "../errors/AppError";
+import { AppError, type FieldErrors } from "../errors/AppError.js";
 import {
   BadRequestError,
   UnauthorizedError,
   ValidationError,
-} from "../errors/http-errors";
+} from "../errors/http-errors.js";
 import {
   flattenClassValidatorErrors,
   isClassValidatorErrors,
-} from "../errors/validation-errors";
-import { translateDatabaseError } from "../errors/database-errors";
+} from "../errors/validation-errors.js";
+import { translateDatabaseError } from "../errors/database-errors.js";
 
 type ErrorBody = {
   success: false;
@@ -33,7 +33,7 @@ export const errorHandler = (
   if (err instanceof AppError) {
     appError = err;
   } else if (isClassValidatorErrors(err)) {
-  /*else if (err instanceof ZodError) {
+    /*else if (err instanceof ZodError) {
     // Zod: { email: 'Correo invalido', password: 'monimo 8 caracteres'}
     const details: FieldErrors = {};
     for (const issue of err.issues) {

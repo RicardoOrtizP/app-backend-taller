@@ -1,12 +1,15 @@
 import type { Request, Response } from "express";
-import type { ListUsersQueryDto, UpdateUserRoleDto } from "../dtos/users.dto";
+import type {
+  ListUsersQueryDto,
+  UpdateUserRoleDto,
+} from "../dtos/users.dto.js";
 import {
   deleteUser,
   getUserById,
   listUsers,
   updateUserRole,
-} from "../services/user.service";
-import type { IdParamDto } from "../../../common/dtos/id-param.dto";
+} from "../services/user.service.js";
+import type { IdParamDto } from "../../../common/dtos/id-param.dto.js";
 
 export const listUsersController = async (
   req: Request,

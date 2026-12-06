@@ -2,9 +2,9 @@ import type { NextFunction, Request, Response } from "express";
 import {
   permissionsFor,
   type AuthUser,
-} from "../modules/auth/types/auth.types";
-import { UnauthorizedError } from "../errors/http-errors";
-import { verifyAccessToken } from "../modules/auth/services/token.service";
+} from "../modules/auth/types/auth.types.js";
+import { UnauthorizedError } from "../errors/http-errors.js";
+import { verifyAccessToken } from "../modules/auth/services/token.service.js";
 
 export function authenticate(
   req: Request,

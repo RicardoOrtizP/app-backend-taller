@@ -1,8 +1,8 @@
 import { plainToInstance, type ClassConstructor } from "class-transformer";
 import { validate } from "class-validator";
 import type { NextFunction, Request, Response } from "express";
-import { ValidationError } from "../errors/http-errors";
-import { flattenClassValidatorErrors } from "../errors/validation-errors";
+import { ValidationError } from "../errors/http-errors.js";
+import { flattenClassValidatorErrors } from "../errors/validation-errors.js";
 
 export function validateParams<T extends object>(
   DtoClass: ClassConstructor<T>,

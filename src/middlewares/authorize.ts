@@ -4,9 +4,9 @@ import {
   hasAnyPermission,
   type Permission,
   type Role,
-} from "../modules/auth/types/auth.types";
-import { getAuthUser } from "./authenticate";
-import { ForbiddenError } from "../errors/http-errors";
+} from "../modules/auth/types/auth.types.js";
+import { getAuthUser } from "./authenticate.js";
+import { ForbiddenError } from "../errors/http-errors.js";
 
 // El usuario debe tener UNO de estos roles.
 export function requireRole(...roles: Role[]) {

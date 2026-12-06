@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: ab-prints-api
+    env: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Crea las tablas en la base vacía al arrancar. Solo para la
+      # demo: en producción real iría en false con migraciones.
+      - key: TYPEORM_SYNC
+        value: true
+      # URL de Neon (con ?sslmode=require). Se pega en el dashboard.
+      - key: DATABASE_URL
+        sync: false
+      # Secreto para firmar los access token. Genera uno con:
+      #   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+      - key: JWT_ACCESS_SECRET
+        sync: false
+      # URL del frontend cuando lo despliegues (CORS + enlaces de
+      # verificación). Mientras tanto, el valor local no rompe nada.
+      - key: FRONTEND_URL
+        value: http://localhost:5173
+      # Para crear el admin de la demo con `npm run seed` en el Shell
+      # de Render después del primer despliegue.
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false

@@ -1,6 +1,6 @@
 import { IsIn, IsOptional, IsString, MaxLength } from "class-validator";
-import { ROLES, type Role } from "../../auth/types/auth.types";
-import { PaginationQueryDto } from "../../../common/dtos/pagination.dto";
+import { ROLES, type Role } from "../../auth/types/auth.types.js";
+import { PaginationQueryDto } from "../../../common/dtos/pagination.dto.js";
 
 export class ListUsersQueryDto extends PaginationQueryDto {
   @IsOptional()

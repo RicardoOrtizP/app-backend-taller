@@ -1,4 +1,5 @@
-import { IsString, Matches, MaxLength, MinLength } from "class-validator";
+import { IsIn, IsString, Matches, MaxLength, MinLength } from "class-validator";
+import { CHANNELS, type Channel } from "../../orders/types/order.types.js";
 
 export class RegisterCustomerDto {
   @IsString({ message: "El nombre debe ser texto." })
@@ -8,4 +9,10 @@ export class RegisterCustomerDto {
 
   @Matches(/^\d{10}$/, { message: "Formato de número de telefono incorrecto." })
   phone!: string;
+
+  @IsString({ message: "El canal debe ser texto." })
+  @IsIn([...CHANNELS], {
+    message: "Canal no válido. Usa TELEGRAM, WHATSAPP o PANEL.",
+  })
+  channel?: Channel = "PANEL";
 }

@@ -1,7 +1,7 @@
 import jwt from "jsonwebtoken";
 import crypto from "node:crypto";
 
-import type { AccessTokenPayload, PublicUser } from "../types/auth.types";
+import type { AccessTokenPayload, PublicUser } from "../types/auth.types.ts";
 
 const ACCESS_SECRET = process.env.JWT_ACCESS_SECRET as string;
 const ACCESS_TOKEN_EXPIRES_IN = process.env.ACCESS_TOKEN_EXPIRES_IN as string;
@@ -44,4 +44,16 @@ export function refreshTokenExpiresAt(from = new Date()): Date {
 
 export function resetTokenExpiresAt(from = new Date()): Date {
   return new Date(from.getTime() + RESET_TOKEN_MINUTES * 60 * 1000);
+}
+
+/** Token de verificación de correo: igual de opaco que el de reset. */
+export function generateVerificationToken(): string {
+  return crypto.randomBytes(32).toString("hex"); // 64 caracteres, pasa el @MinLength(32) del DTO
+}
+
+export function verificationTokenExpiresAt(from = new Date()): Date {
+  return new Date(
+    from.getTime() +
+      Number(process.env.VERIFICATION_TOKEN_HOURS ?? 24) * 60 * 60 * 1000,
+  );
 }

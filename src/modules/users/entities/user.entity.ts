@@ -7,8 +7,9 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from "typeorm";
-import type { Role } from "../../auth/types/auth.types";
-import { RefreshTokenEntity } from "../../auth/entities/refresh-token.entity";
+import type { Role } from "../../auth/types/auth.types.js";
+import { RefreshTokenEntity } from "../../auth/entities/refresh-token.entity.js";
+import type { RefreshTokenEntity as RefreshTokenEntityType } from "../../auth/entities/refresh-token.entity.js";
 
 @Entity("users")
 export class UserEntity {
@@ -53,7 +54,7 @@ export class UserEntity {
   passwordResetExpiresAt!: Date | null;
 
   @OneToMany(() => RefreshTokenEntity, (token) => token.user)
-  refreshTokens!: RefreshTokenEntity[];
+  refreshTokens!: RefreshTokenEntityType[];
 
   @CreateDateColumn({ type: "timestamptz", name: "created_at" })
   createdAt!: Date;
@@ -63,4 +64,13 @@ export class UserEntity {
 
   @DeleteDateColumn({ type: "timestamptz", name: "deleted_at", nullable: true })
   deletedAt!: Date;
+
+  @Column({ type: "varchar", length: 64, nullable: true, select: false })
+  emailVerificationTokenHash!: string | null;
+
+  @Column({ type: "timestamptz", nullable: true })
+  emailVerificationExpiresAt!: Date | null;
+
+  @Column({ type: "timestamptz", nullable: true })
+  emailVerifiedAt!: Date | null;
 }

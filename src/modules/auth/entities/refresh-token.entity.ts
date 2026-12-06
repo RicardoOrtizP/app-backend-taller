@@ -6,7 +6,8 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
 } from "typeorm";
-import { UserEntity } from "../../users/entities/user.entity";
+import { UserEntity } from "../../users/entities/user.entity.js";
+import type { UserEntity as UserEntityType } from "../../users/entities/user.entity.js";
 
 @Entity("refresh-tokens")
 export class RefreshTokenEntity {
@@ -23,7 +24,7 @@ export class RefreshTokenEntity {
     onDelete: "CASCADE",
   })
   @JoinColumn({ name: "user_id" })
-  user!: UserEntity;
+  user!: UserEntityType;
 
   @Column({ type: "timestamptz", name: "expires_at" })
   expiresAt!: Date;

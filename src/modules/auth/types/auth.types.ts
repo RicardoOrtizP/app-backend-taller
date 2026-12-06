@@ -114,6 +114,7 @@ export interface PublicUser {
   role: Role;
   isActive: boolean;
   createdAt: Date;
+  emailVerifiedAt: Date | null;
 }
 
 export interface AuthResult {

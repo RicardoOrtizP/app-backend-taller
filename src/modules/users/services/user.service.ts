@@ -1,12 +1,12 @@
-import type { IdParamDto } from "../../../common/dtos/id-param.dto";
-import { pageSkip, toPage, type Page } from "../../../common/pagination";
-import { escapeLike } from "../../../common/utils/escape";
-import { AppDataSource } from "../../../config/data-source";
-import { NotFoundError } from "../../../errors/http-errors";
-import { toPublicUser } from "../../auth/services/auth.service";
-import type { PublicUser, Role } from "../../auth/types/auth.types";
-import type { ListUsersQueryDto } from "../dtos/users.dto";
-import { UserEntity } from "../entities/user.entity";
+import type { IdParamDto } from "../../../common/dtos/id-param.dto.js";
+import { pageSkip, toPage, type Page } from "../../../common/pagination.js";
+import { escapeLike } from "../../../common/utils/escape.js";
+import { AppDataSource } from "../../../config/data-source.js";
+import { NotFoundError } from "../../../errors/http-errors.js";
+import { toPublicUser } from "../../auth/services/auth.service.js";
+import type { PublicUser, Role } from "../../auth/types/auth.types.js";
+import type { ListUsersQueryDto } from "../dtos/users.dto.js";
+import { UserEntity } from "../entities/user.entity.js";
 
 function users() {
   return AppDataSource.getRepository(UserEntity);

@@ -1,6 +1,10 @@
 import { EntityNotFoundError, QueryFailedError } from "typeorm";
-import { AppError } from "./AppError";
-import { BadRequestError, ConflictError, NotFoundError } from "./http-errors";
+import { AppError } from "./AppError.js";
+import {
+  BadRequestError,
+  ConflictError,
+  NotFoundError,
+} from "./http-errors.js";
 
 /**
  * Traductor TypeORM / PostgreSQL -> HTTP.

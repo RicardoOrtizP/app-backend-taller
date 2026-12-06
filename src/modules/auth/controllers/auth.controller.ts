@@ -5,7 +5,7 @@ import type {
   RegisterUserDto,
   RequestResetPasswordDto,
   ResetPasswordDto,
-} from "../dtos/auth.dto";
+} from "../dtos/auth.dto.js";
 import {
   changePassword,
   getMe,
@@ -14,16 +14,25 @@ import {
   logoutAll,
   refresh,
   register,
+  register2,
   requestPasswordReset,
+  resendVerification,
   resetPassword,
-} from "../services/auth.service";
-import type { SessionMeta } from "../types/auth.types";
+  updateMyProfile,
+  verifyEmail,
+} from "../services/auth.service.js";
+import type { SessionMeta } from "../types/auth.types.js";
 import {
   clearRefreshCookie,
   REFRESH_COOKIE,
   setRefreshCookie,
-} from "../services/refresh-cookie.service";
-import { getAuthUser } from "../../../middlewares/authenticate";
+} from "../services/refresh-cookie.service.js";
+import { getAuthUser } from "../../../middlewares/authenticate.js";
+import type {
+  ResendVerificationDto,
+  VerifyEmailDto,
+} from "../dtos/verify-email.dto.js";
+import type { UpdateMyProfileDto } from "../dtos/update-my-profile.dto.js";
 
 function sessionMeta(req: Request): SessionMeta {
   return { userAgent: req.get("user-agent")!, ip: req.ip! };
@@ -39,9 +48,12 @@ export const registerController = async (
   req: Request,
   res: Response,
 ): Promise<void> => {
-  const result = await register(req.body as RegisterUserDto, sessionMeta(req));
-  setRefreshCookie(res, result.refreshToken);
-  res.json({ user: result.user, accessToken: result.accessToken });
+  // const result = await register(req.body as RegisterUserDto, sessionMeta(req));
+  // setRefreshCookie(res, result.refreshToken);
+  // res.json({ user: result.user, accessToken: result.accessToken });
+  res
+    .status(201)
+    .json(await register2(req.body as RegisterUserDto, sessionMeta(req)));
 };
 
 export const loginController = async (
@@ -114,4 +126,26 @@ export const changePasswordController = async (
   await changePassword(getAuthUser(res).id, req.body as ChangePasswordDto);
   clearRefreshCookie(res);
   res.json({ message: "Contraseña actualizada. Inicia sesión de nuevo." });
+};
+
+export const verifyEmailController = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  res.json(await verifyEmail(req.body as VerifyEmailDto));
+};
+export const resendVerificationController = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  res.json(await resendVerification(req.body as ResendVerificationDto));
+};
+
+export const updateMyProfileController = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  res.json(
+    await updateMyProfile(getAuthUser(res).id, req.body as UpdateMyProfileDto),
+  );
 };

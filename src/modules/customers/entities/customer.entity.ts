@@ -8,6 +8,9 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from "typeorm";
+import { OrderEntity } from "../../orders/entities/order.entity.js";
+import type { OrderEntity as OrderEntityType } from "../../orders/entities/order.entity.js";
+import type { Channel } from "../../orders/types/order.types.js";
 
 @Entity("customers")
 export class CustomerEntity {
@@ -21,8 +24,11 @@ export class CustomerEntity {
   @Column({ type: "varchar", length: 150, name: "name" })
   name!: string;
 
-  //   @OneToMany(() => OrderEntity, (order) => order.customer)
-  //   orders!: OrderEntity[];
+  @Column({ type: "varchar", length: 20, default: "PANEL" })
+  channel!: Channel;
+
+  @OneToMany(() => OrderEntity, (order) => order.customer)
+  orders!: OrderEntityType[];
 
   @CreateDateColumn({ type: "timestamptz", name: "created_at" })
   createdAt!: Date;

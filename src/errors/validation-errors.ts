@@ -1,5 +1,5 @@
 import type { ValidationError as ClassValidatorError } from "class-validator";
-import type { FieldErrors } from "./AppError";
+import type { FieldErrors } from "./AppError.js";
 
 export function flattenClassValidatorErrors(
   errors: ClassValidatorError[],
