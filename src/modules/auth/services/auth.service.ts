@@ -146,7 +146,8 @@ export async function register2(
       emailVerifiedAt: null,
     }),
   );
-  await sendVerificationEmail(user.email, buildVerificationUrl(token));
+  // await sendVerificationEmail(user.email, buildVerificationUrl(token));
+  sendVerificationEmail(user.email, buildVerificationUrl(token));
   // return issueSession(user, meta);
   return {
     message:
@@ -254,7 +255,8 @@ export async function requestPasswordReset(email: string): Promise<void> {
   user.passwordResetTokenHash = hashToken(token);
   user.passwordResetExpiresAt = resetTokenExpiresAt();
   await users().save(user);
-  await sendPasswordResetEmail(user.email, buildResetUrl(token));
+  // await sendPasswordResetEmail(user.email, buildResetUrl(token));
+  sendPasswordResetEmail(user.email, buildResetUrl(token));
 }
 
 export async function resetPassword(dto: ResetPasswordDto): Promise<void> {
@@ -353,7 +355,8 @@ export async function resendVerification(
   user.emailVerificationTokenHash = hashToken(token);
   user.emailVerificationExpiresAt = verificationTokenExpiresAt();
   await users().save(user);
-  await sendVerificationEmail(user.email, buildVerificationUrl(token));
+  // await sendVerificationEmail(user.email, buildVerificationUrl(token));
+  sendVerificationEmail(user.email, buildVerificationUrl(token));
   return { message };
 }
 

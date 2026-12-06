@@ -17,6 +17,9 @@ function getTransporter(): Transporter | null {
     host: "smtp.gmail.com",
     port: 465,
     secure: true, // puerto 465 = SSL directo (587 sería STARTTLS con secure: false)
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
     auth: {
       user: process.env.EMAIL_USER,
       pass: process.env.EMAIL_APP_PASSWORD,
@@ -24,40 +27,6 @@ function getTransporter(): Transporter | null {
   });
   return transporter;
 }
-
-// export async function sendPasswordResetEmail(
-//   to: string,
-//   resetUrl: string,
-// ): Promise<void> {
-//   if (NODE_ENV === "production") {
-//     // TODO: conectar proveedor real. No loguear el enlace en producción.
-//     console.warn(`[email] TODO proveedor real: enviar enlace de reset a ${to}`);
-//     return;
-//   }
-//   console.log(`[email] Recuperación para ${to}: ${resetUrl}`);
-// }
-
-// export function buildResetUrl(token: string): string {
-//   return `${FRONTEND_URL}/reset-password?token=${token}`;
-// }
-
-// export async function sendVerificationEmail(
-//   to: string,
-//   verificationUrl: string,
-// ): Promise<void> {
-//   if (process.env.NODE_ENV === "production") {
-//     // TODO: conectar proveedor real. No loguear el enlace en producción.
-//     console.warn(
-//       `[email] TODO proveedor real: enviar enlace de verificación a ${to}`,
-//     );
-//     return;
-//   }
-//   console.log(`[email] Verificación para ${to}: ${verificationUrl}`);
-// }
-
-// export function buildVerificationUrl(token: string): string {
-//   return `${process.env.FRONTEND_URL}/verify-email?token=${token}`;
-// }
 
 // sendMail = enviarCorreo: manda el correo si hay transporte; si no,
 // en desarrollo imprime el enlace en el log y en producción avisa.
