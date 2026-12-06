@@ -2,10 +2,12 @@
 
 import { AppDataSource } from "../../config/data-source.js";
 import { BadRequestError } from "../../errors/http-errors.js";
+import { CashMovementEntity } from "../cash/entities/cash-movement.entity.js";
 import {
   getOpenSession,
   getOpenSessionExpectedCents,
 } from "../cash/services/cash.service.js";
+import { CreditPaymentEntity } from "../credits/entities/credit-payment.entity.js";
 import { CreditEntity } from "../credits/entities/credit.entity.js";
 import { CustomerEntity } from "../customers/entities/customer.entity.js";
 import { OrderEntity } from "../orders/entities/order.entity.js";
@@ -14,12 +16,14 @@ import {
   type OrderStatus,
 } from "../orders/types/order.types.js";
 import type { DashboardQueryDto } from "./dashboard.dto.js";
-
-// día (sin cancelados) y lo que suman.
+// DashboardRevenueDay = ingresos de un día: fecha, pedidos creados ese
+// día (sin cancelados) y lo que suman, más lo que se cobró ese día.
 export interface DashboardRevenueDay {
   date: string; // YYYY-MM-DD
   ordersCount: number;
   revenueCents: number;
+  /** Dinero cobrado ese día (efectivo + transferencias + depósitos). */
+  collectedCents: number;
 }
 
 // DashboardStatusCount = cuántos pedidos hay HOY en cada estatus
@@ -35,6 +39,12 @@ export interface DashboardKpis {
   ordersCount: number;
   /** Suma de los totales de esos pedidos (sin cancelados). */
   revenueCents: number;
+  /**
+   * Dinero cobrado en el periodo: lo que REALMENTE entró (efectivo en
+   * caja + transferencias/depósitos + anticipos no-efectivo), no lo
+   * vendido. Ver el cálculo en getDashboardStats.
+   */
+  collectedCents: number;
   /** Pedidos entregados en el periodo (por fecha de entrega). */
   deliveredCount: number;
   /** Pedidos activos AHORA (pendiente, diseño, corte, armado, listo). */
@@ -149,6 +159,7 @@ export async function getDashboardStats(
       date: toLocalDateString(d),
       ordersCount: 0,
       revenueCents: 0,
+      collectedCents: 0,
     });
   }
   const byDay = new Map(revenueByDay.map((row) => [row.date, row]));
@@ -158,6 +169,72 @@ export async function getDashboardStats(
     row.ordersCount += 1;
     row.revenueCents += order.totalCents;
   }
+
+  // Dinero cobrado en el periodo: lo que REALMENTE entró, no lo vendido.
+  // Cuatro fuentes, cada una fechada el día en que llegó el dinero (hora
+  // local); sin duplicar nada:
+  //  1. INGRESOs de caja (efectivo: anticipos, abonos, saldos a entrega,
+  //     ingresos manuales) — por fecha del movimiento.
+  //  2. Abonos a crédito por transferencia o depósito (nunca pasan por
+  //     caja) — por paidAt. Los abonos en efectivo ya están en (1) por
+  //     el INGRESO enlazado al pago, así que aquí solo van los no-efectivo.
+  //  3. Anticipos de pedidos TRANSFERENCIA o CRÉDITO creados en el
+  //     periodo — por fecha de creación. Los de EFECTIVO ya están en (1)
+  //     por el INGRESO del anticipo.
+  //  4. Saldos de pedidos TRANSFERENCIA entregados en el periodo con el
+  //     saldo confirmado en 0 — por fecha de entrega; el monto es el total
+  //     menos el anticipo. Sin confirmar, el saldo sigue > 0 y no cuenta.
+  //     (Los saldos en efectivo a entrega ya están en (1) por su INGRESO.)
+  const addCollected = (day: Date, amountCents: number): void => {
+    const row = byDay.get(toLocalDateString(day));
+    if (row) row.collectedCents += amountCents;
+  };
+  const cashIncomes = await AppDataSource.getRepository(CashMovementEntity)
+    .createQueryBuilder("movement")
+    .where("movement.type = :type", { type: "INGRESO" })
+    .andWhere("movement.createdAt >= :start", { start })
+    .andWhere("movement.createdAt < :end", { end: endExclusive })
+    .getMany();
+  for (const movement of cashIncomes) {
+    addCollected(movement.createdAt, movement.amountCents);
+  }
+  const nonCashCreditPayments = await AppDataSource.getRepository(
+    CreditPaymentEntity,
+  )
+    .createQueryBuilder("payment")
+    .where("payment.method IN (:...methods)", {
+      methods: ["TRANSFERENCIA", "DEPOSITO"],
+    })
+    .andWhere("payment.paidAt >= :start", { start })
+    .andWhere("payment.paidAt < :end", { end: endExclusive })
+    .getMany();
+  for (const payment of nonCashCreditPayments) {
+    addCollected(payment.paidAt, payment.amountCents);
+  }
+  for (const order of valid) {
+    if (order.paymentType !== "EFECTIVO" && order.depositCents > 0) {
+      addCollected(order.createdAt, order.depositCents);
+    }
+  }
+  const transferDeliveries = await orders()
+    .createQueryBuilder("order")
+    .where("order.status = :status", { status: "ENTREGADO" })
+    .andWhere("order.paymentType = :paymentType", {
+      paymentType: "TRANSFERENCIA",
+    })
+    .andWhere("order.balanceCents = 0")
+    .andWhere("order.deliveredAt >= :start", { start })
+    .andWhere("order.deliveredAt < :end", { end: endExclusive })
+    .getMany();
+  for (const order of transferDeliveries) {
+    if (order.deliveredAt) {
+      addCollected(order.deliveredAt, order.totalCents - order.depositCents);
+    }
+  }
+  const collectedCents = revenueByDay.reduce(
+    (acc, row) => acc + row.collectedCents,
+    0,
+  );
 
   // Pedidos por estatus: foto actual de todos los pedidos.
   const allStatuses = await orders().find({ select: { status: true } });
@@ -199,9 +276,8 @@ export async function getDashboardStats(
     .andWhere("credit.nextDueDate < :now", { now: new Date() })
     .getCount();
 
-  // Caja abierta: lo esperado (apertura + movimientos); null si no hay.
-  const openSession = await getOpenSession();
-  //   const cashExpectedCents = openSession ? openSession.expectedCents : null;
+  // Caja abierta: lo esperado (apertura + movimientos), calculado en
+  // vivo; null si no hay.
   const cashExpectedCents = await getOpenSessionExpectedCents();
 
   return {
@@ -212,6 +288,7 @@ export async function getDashboardStats(
     kpis: {
       ordersCount: valid.length,
       revenueCents,
+      collectedCents,
       deliveredCount,
       pendingCount,
       cancelledCount,
