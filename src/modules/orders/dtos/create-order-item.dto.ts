@@ -1,5 +1,7 @@
+import { Type } from "class-transformer";
 import {
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -7,7 +9,37 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateNested,
 } from "class-validator";
+
+export class CreateOrderItemConfigurationDto {
+  @IsUUID("4", { message: "El grupo de opciones debe ser un UUID válido." })
+  groupId!: string;
+
+  @IsUUID("4", { message: "La opción debe ser un UUID válido" })
+  optionId!: string;
+
+  /**Texto escrito por el cliente (solo grupos TEXT) */
+  @IsOptional()
+  @IsString({ message: "El texto debe ser texto." })
+  @MaxLength(500, { message: "El texto no puede tener más de 500 caracteres." })
+  text?: string;
+}
+
+export class CreateOrderItemExtraDto {
+  @IsString({ message: "El detalle del extra debe ser texto." })
+  @MinLength(1, { message: "Describe el extra." })
+  @MaxLength(200, {
+    message: "El detalle del extra no puede tener más de 200 caracteres.",
+  })
+  detail!: string;
+
+  @IsInt({
+    message: "El aumento del extra debe ser un número entero de centavos.",
+  })
+  @Min(0, { message: "El aumento del extra no puede ser negativo." })
+  priceDeltaCents!: number;
+}
 
 export class CreateOrderItemDto {
   /**Tipo base abierto, texto libre, llavero acrilico, taza... no es un enum cerrado */
@@ -60,6 +92,30 @@ export class CreateOrderItemDto {
   @IsOptional()
   @IsUUID("4", { message: "El producto debe ser un UUID válido." })
   productId?: string;
+  // Variante elegida del producto (Color x Talla...) Solo un productId
+  @IsOptional()
+  @IsUUID("4", { message: "La variante debe ser un UUID válido." })
+  variantId!: string;
+  /**
+   * Opciones elegidas de los grupos del catalogo. Solo con productId.
+   * El precio se calcula en el servidor (base + aumentos): lo que mande el frontend en unitPirceCents se ignora para estos articulos
+   */
+
+  @IsOptional()
+  @ValidateNested({ each: true })
+  @Type(() => CreateOrderItemConfigurationDto)
+  configuration!: CreateOrderItemConfigurationDto[];
+
+  /** Extras libres con aumento de precio. Solo con productId. */
+  @IsOptional()
+  @ValidateNested({ each: true })
+  @Type(() => CreateOrderItemExtraDto)
+  extras?: CreateOrderItemExtraDto[];
+
+  /** Atributos abiertos extra, ej. `{ "talla": "M", "grosorMm": 3 }`. */
+  @IsOptional()
+  @IsObject({ message: "Las especificaciones deben ser un objeto." })
+  specs?: Record<string, string | number>;
 
   @IsOptional()
   @IsInt({

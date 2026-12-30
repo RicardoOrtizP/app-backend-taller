@@ -22,14 +22,15 @@ import type { AdjustStockDto } from "../dtos/adjust-stock.dto.js";
 import type { ListAlertsQueryDto } from "../dtos/list-alerts-query.dto.js";
 
 /**
- * Controladores de inventario, leer el DTO ya validado y delegan el servicio
+ * Controladores de inventario: leen el DTO ya validado y delegan
+ * en el servicio. El usuario autenticado sale de `res.locals.user`,
+ * nunca del body.
  */
 export const createProductController = async (
   req: Request,
   res: Response,
 ): Promise<void> => {
-  const dto = req.body as CreateProductDto;
-  res.status(201).json(await createProduct(dto));
+  res.status(201).json(await createProduct(req.body as CreateProductDto));
 };
 
 export const listProductsController = async (
@@ -44,53 +45,59 @@ export const getProductByIdController = async (
   req: Request,
   res: Response,
 ): Promise<void> => {
-  const params = req.params as unknown as IdParamDto;
-  res.json(await getProductById(params.id));
+  res.json(await getProductById(String(req.params.id)));
 };
 
 export const updateProductController = async (
   req: Request,
   res: Response,
 ): Promise<void> => {
-  const params = req.params as unknown as IdParamDto;
-  const dto = req.body as unknown as UpdateProductDto;
-  res.json(await updateProduct(params.id, dto));
+  res.json(
+    await updateProduct(String(req.params.id), req.body as UpdateProductDto),
+  );
 };
 
 export const updateAlertConfigController = async (
   req: Request,
   res: Response,
 ): Promise<void> => {
-  const params = req.params as unknown as IdParamDto;
-  const dto = req.body as unknown as AlertConfigDto;
-  res.json(await updateAlertConfig(params.id, dto));
+  res.json(
+    await updateAlertConfig(String(req.params.id), req.body as AlertConfigDto),
+  );
 };
 
 export const restockProductController = async (
   req: Request,
   res: Response,
 ): Promise<void> => {
-  const params = req.params as unknown as IdParamDto;
-  const dto = req.body as RestockDto;
-  res.json(await restockProduct(params.id, dto, getAuthUser(res).id));
+  res.json(
+    await restockProduct(
+      String(req.params.id),
+      req.body as RestockDto,
+      getAuthUser(res).id,
+    ),
+  );
 };
 
 export const adjustStockController = async (
   req: Request,
   res: Response,
 ): Promise<void> => {
-  const params = req.params as unknown as IdParamDto;
-  const dto = req.body as AdjustStockDto;
-  res.json(await adjustStock(params.id, dto, getAuthUser(res).id));
+  res.json(
+    await adjustStock(
+      String(req.params.id),
+      req.body as AdjustStockDto,
+      getAuthUser(res).id,
+    ),
+  );
 };
 
 export const listStockMovementsController = async (
   req: Request,
   res: Response,
 ): Promise<void> => {
-  const params = req.params as unknown as IdParamDto;
   const query = req.query as unknown as { page: number; limit: number };
-  res.json(await listStockMovements(params.id, query));
+  res.json(await listStockMovements(String(req.params.id), query));
 };
 
 export const listStockAlertsController = async (
@@ -105,6 +112,5 @@ export const resolveStockAlertController = async (
   req: Request,
   res: Response,
 ): Promise<void> => {
-  const params = req.params as unknown as IdParamDto;
-  res.json(await resolveStockAlert(params.id));
+  res.json(await resolveStockAlert(String(req.params.id)));
 };

@@ -16,7 +16,7 @@ export type CreditPaymentMethod = "EFECTIVO" | "TRANSFERENCIA" | "DEPOSITO";
  * ingreso enlazado 'cash.service' si no hay caja abierta, el pago se registra igual y la respuesta lleva el aviso
  * cashSessionMissing true, (no falla el abono por la caja)
  */
-@Entity("credit_payments")
+@Entity({ name: "credit_payments" })
 export class CreditPaymentEntity {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
@@ -38,15 +38,26 @@ export class CreditPaymentEntity {
 
   @Column({
     type: "timestamptz",
-    default: () => "CURRENT_TIMESTAMP",
     name: "paid_at",
+    default: () => "CURRENT_TIMESTAMP",
   })
   paidAt!: Date;
 
-  //   @Column({ type: 'varchar', length: 300, nullable: true })
-  //   note!: string | null;
+  @Column({ type: "uuid", name: "bank_account_id", nullable: true })
+  bankAccountId!: string | null;
 
-  @Column({ type: "uuid", nullable: true, name: "created_by_user_id" })
+  @Column({
+    type: "varchar",
+    length: 160,
+    name: "bank_account_label",
+    nullable: true,
+  })
+  bankAccountLabel!: string | null;
+
+  @Column({ type: "varchar", length: 300, nullable: true })
+  note!: string | null;
+
+  @Column({ type: "uuid", name: "created_by_user_id", nullable: true })
   createdByUserId!: string | null;
 
   @CreateDateColumn({ type: "timestamptz", name: "created_at" })

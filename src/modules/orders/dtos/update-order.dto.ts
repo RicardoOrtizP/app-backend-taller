@@ -1,19 +1,25 @@
-import { Type } from "class-transformer";
+import { Transform, Type } from "class-transformer";
 import {
   ArrayMaxSize,
   ArrayMinSize,
+  IsBoolean,
   IsDateString,
   IsIn,
   IsInt,
   IsOptional,
   IsString,
+  Matches,
   Max,
   MaxLength,
   Min,
   ValidateNested,
 } from "class-validator";
 import { CreateOrderItemDto } from "./create-order-item.dto.js";
-import { DISCOUNT_TYPES, type DiscountType } from "../types/order.types.js";
+import {
+  DISCOUNT_TYPES,
+  RFC_PATTERN,
+  type DiscountType,
+} from "../types/order.types.js";
 
 /**
  * Editar un pedido (`PATCH /api/orders/:id`): reemplazo COMPLETO de
@@ -25,6 +31,18 @@ import { DISCOUNT_TYPES, type DiscountType } from "../types/order.types.js";
  * pedido; si se manda, se aplican sus reglas (PORCENTAJE necesita
  * `discountPercent`, MONTO_FIJO necesita `discountCents`).
  */
+// trimToNull = recortar o vaciar: recorta espacios y pasa "" a null, para que un campo fiscal vacío cuente como "aún no se tiene" y no como formato inválido.
+function trimToNull(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  const trimmed = value.trim();
+  return trimmed === "" ? null : trimmed;
+}
+
+// trimUpperToNull = recortar, pasar a mayúsculas o vaciar: igual que trimToNull, pero el RFC siempre se guarda en mayúsculas.
+function trimUpperToNull(value: unknown): unknown {
+  const trimmed = trimToNull(value);
+  return typeof trimmed === "string" ? trimmed.toUpperCase() : trimmed;
+}
 export class UpdateOrderDto {
   /** Reemplazo completo de los artículos: los viejos se borran y se insertan estos. */
   @ValidateNested({ each: true })
@@ -70,4 +88,43 @@ export class UpdateOrderDto {
     { message: "La fecha de entrega debe ser una fecha válida (YYYY-MM-DD)." },
   )
   expectedDeliveryDate?: string;
+
+  /**
+   * Activar o desactivar la factura en edición: true suma IVA 16%
+   * al total, false lo quita (los datos fiscales guardados se
+   * conservan por si se reactiva). Si no viene, se conserva.
+   */
+  @IsOptional()
+  @IsBoolean({ message: "needsInvoice debe ser verdadero o falso." })
+  needsInvoice?: boolean;
+
+  @IsOptional()
+  @Transform(({ value }) => trimToNull(value))
+  @IsString({ message: "La razón social debe ser texto." })
+  @MaxLength(200, {
+    message: "La razón social no puede tener más de 200 caracteres.",
+  })
+  billingRazonSocial?: string | null;
+
+  @IsOptional()
+  @Transform(({ value }) => trimUpperToNull(value))
+  @IsString({ message: "El RFC debe ser texto." })
+  @Matches(RFC_PATTERN, { message: "El RFC no tiene un formato válido." })
+  billingRfc?: string | null;
+
+  @IsOptional()
+  @Transform(({ value }) => trimToNull(value))
+  @IsString({ message: "El régimen fiscal debe ser texto." })
+  @MaxLength(120, {
+    message: "El régimen fiscal no puede tener más de 120 caracteres.",
+  })
+  billingRegimenFiscal?: string | null;
+
+  @IsOptional()
+  @Transform(({ value }) => trimToNull(value))
+  @IsString({ message: "El uso de CFDI debe ser texto." })
+  @MaxLength(120, {
+    message: "El uso de CFDI no puede tener más de 120 caracteres.",
+  })
+  billingUsoCfdi?: string | null;
 }

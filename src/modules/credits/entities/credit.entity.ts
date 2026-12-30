@@ -26,6 +26,26 @@ export const CREDIT_STATUSES: readonly CreditStatus[] = [
   "SALDADO",
 ] as const;
 
+export type CreditPublicStatus = "AL_CORRIENTE" | "VENCIDO" | "SALDADO";
+
+export const CREDIT_PUBLIC_STATUSES: readonly CreditPublicStatus[] = [
+  "AL_CORRIENTE",
+  "VENCIDO",
+  "SALDADO",
+] as const;
+
+/**
+ * Valores aceptados en el filtro `?status=` del listado: los
+ * derivados nuevos y, por compatibilidad, los guardados viejos
+ * PENDIENTE/PARCIAL (filtran por la columna interna).
+ */
+export type CreditStatusFilter = CreditPublicStatus | "PENDIENTE" | "PARCIAL";
+export const CREDIT_STATUS_FILTERS: readonly CreditStatusFilter[] = [
+  ...CREDIT_PUBLIC_STATUSES,
+  "PENDIENTE",
+  "PARCIAL",
+] as const;
+
 export { CREDIT_WEEKS_OPTIONS };
 
 /**
@@ -80,8 +100,8 @@ export class CreditEntity {
   @Column({ type: "varchar", length: 20, default: "PENDIENTE" })
   status!: CreditStatus;
 
-  /** Número de semanas del plan: 2, 4, 6 u 8 (default 4). */
-  @Column({ type: "int", default: 4 })
+  /** Número de semanas del plan: 1, 2, 4, 6 u 8 (default 4). */
+  @Column({ type: "int", default: 1 })
   weeks!: number;
 
   /** Monto de cada parcialidad semanal (la última puede diferir por el resto). */
@@ -89,6 +109,9 @@ export class CreditEntity {
   weeklyAmountCents!: number;
 
   /** Fecha de la próxima parcialidad pendiente. */
+  @Column({ type: "timestamptz", nullable: true, name: "due_date" })
+  dueDate!: Date | null;
+
   @Column({ type: "timestamptz", nullable: true, name: "next_due_date" })
   nextDueDate!: Date | null;
 

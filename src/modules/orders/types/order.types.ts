@@ -124,6 +124,45 @@ export const DISCOUNT_TYPES: readonly DiscountType[] = [
   "MONTO_FIJO",
 ] as const;
 
+export type DepositMethod = "EFECTIVO" | "TRANSFERENCIA" | "DEPOSITO";
+export const DEPOSIT_METHODS: readonly DepositMethod[] = [
+  "EFECTIVO",
+  "TRANSFERENCIA",
+  "DEPOSITO",
+] as const;
+
+/**
+ * Método con el que se cobró el SALDO a la entrega
+ * (`balancePaymentMethod` de `PATCH /:id/status`). Son los mismos
+ * tres métodos del anticipo y también es libre en pedidos de
+ * contado; en crédito no se usa (el saldo queda en el crédito).
+ */
+export type BalancePaymentMethod = DepositMethod;
+export const BALANCE_PAYMENT_METHODS: readonly BalancePaymentMethod[] =
+  DEPOSIT_METHODS;
+
+export interface OrderItemConfigurationVariant {
+  id: string;
+  attributes: Record<string, string>;
+}
+export interface OrderItemConfigurationGroup {
+  groupId: string;
+  groupName: string;
+  optionId: string;
+  label: string;
+  priceDeltaCents: number;
+  text?: string;
+}
+export interface OrderItemConfigurationExtra {
+  detail: string;
+  priceDeltaCents: number;
+}
+export interface OrderItemConfiguration {
+  variant: OrderItemConfigurationVariant | null;
+  groups: OrderItemConfigurationGroup[];
+  extras: OrderItemConfigurationExtra[];
+}
+
 /**
  * Normaliza un telefomo a solo digitos ('+52 41 4214 5588' -> '4142145588')
  * esl la clave de deduplicacion de clientes dos telefonos que dolo difieren en espacios, guiones o +
@@ -159,3 +198,27 @@ export const RFC_PATTERN = /^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$/;
 
 /** IVA en México: 16% sobre la base (subtotal - descuento), solo con factura. */
 export const IVA_RATE = 0.16;
+
+/**
+ * Campos fiscales de un pedido, en el orden en que se capturan y en
+ * que salen en `billingMissingFields`. Son los datos que pide el
+ * CFDI: razón social, RFC, régimen fiscal, uso de CFDI, código
+ * postal del domicilio fiscal y correo al que se manda la factura.
+ * Todos son OPCIONALES al crear y al editar (puede que el cliente
+ * aún no los tenga): si `needsInvoice` es true y falta alguno, el
+ * pedido se guarda igual y `billingMissingFields` avisa cuáles
+ * faltan; solo el FORMATO se valida cuando el dato sí viene.
+ */
+export type BillingField =
+  | "billingRazonSocial"
+  | "billingRfc"
+  | "billingRegimenFiscal"
+  | "billingUsoCfdi";
+
+/** BILLING_FIELDS = campos fiscales: la lista canónica, en orden de captura. */
+export const BILLING_FIELDS: readonly BillingField[] = [
+  "billingRazonSocial",
+  "billingRfc",
+  "billingRegimenFiscal",
+  "billingUsoCfdi",
+] as const;

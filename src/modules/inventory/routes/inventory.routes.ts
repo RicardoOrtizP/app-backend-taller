@@ -39,65 +39,65 @@ router.use(authenticate);
 
 router.get(
   "/alerts",
-  //   requirePermission('inventory:read'),
+  // requirePermission('inventory:read'),
   validateQuery(ListAlertsQueryDto),
   asyncHandler(listStockAlertsController),
 );
 router.post(
   "/alerts/:id/resolve",
-  //   requirePermission('inventory:update'),
+  // requirePermission('inventory:update'),
   validateParams(IdParamDto),
   asyncHandler(resolveStockAlertController),
 );
 router.get(
   "/products",
-  //   requirePermission('inventory:read'),
+  // requirePermission('inventory:read'),
   validateQuery(ListProductsQueryDto),
   asyncHandler(listProductsController),
 );
 router.post(
   "/products",
-  //   requirePermission('inventory:create'),
+  // requirePermission('inventory:create'),
   validateDto(CreateProductDto),
   asyncHandler(createProductController),
 );
 router.get(
   "/products/:id",
-  //   requirePermission('inventory:read'),
+  // requirePermission('inventory:read'),
   validateParams(IdParamDto),
   asyncHandler(getProductByIdController),
 );
 router.patch(
   "/products/:id",
-  //   requirePermission('inventory:update'),
+  // requirePermission('inventory:update'),
   validateParams(IdParamDto),
   validateDto(UpdateProductDto),
   asyncHandler(updateProductController),
 );
 router.patch(
   "/products/:id/alert-config",
-  //   requirePermission('inventory:update'),
+  // requirePermission('inventory:update'),
   validateParams(IdParamDto),
   validateDto(AlertConfigDto),
   asyncHandler(updateAlertConfigController),
 );
 router.post(
   "/products/:id/restock",
-  //   requirePermission('inventory:update'),
+  // requirePermission('inventory:update'),
   validateParams(IdParamDto),
   validateDto(RestockDto),
   asyncHandler(restockProductController),
 );
 router.post(
   "/products/:id/adjust",
-  //   requirePermission('inventory:update'),
+  // requirePermission('inventory:update'),
   validateParams(IdParamDto),
   validateDto(AdjustStockDto),
   asyncHandler(adjustStockController),
 );
 router.get(
   "/products/:id/movements",
-  //   requirePermission('inventory:read'),
+  // requirePermission('inventory:read'),
   validateParams(IdParamDto),
   validateQuery(PaginationQueryDto),
   asyncHandler(listStockMovementsController),

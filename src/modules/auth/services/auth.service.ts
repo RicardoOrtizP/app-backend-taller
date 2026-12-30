@@ -1,4 +1,4 @@
-import { IsNull } from "typeorm";
+import { EntityManager, IsNull } from "typeorm";
 import { AppDataSource } from "../../../config/data-source.js";
 import {
   BadRequestError,
@@ -9,6 +9,7 @@ import {
 } from "../../../errors/http-errors.js";
 import { UserEntity } from "../../users/entities/user.entity.js";
 import type {
+  AdminSetPasswordDto,
   ChangePasswordDto,
   LoginDto,
   RegisterUserDto,
@@ -89,8 +90,14 @@ async function issueSession(
   };
 }
 
-async function revokeAllSessions(userId: string): Promise<void> {
-  await refreshTokens()
+async function revokeAllSessions(
+  userId: string,
+  manager?: EntityManager,
+): Promise<void> {
+  const repo = manager
+    ? manager.getRepository(RefreshTokenEntity)
+    : refreshTokens();
+  await repo
     .createQueryBuilder()
     .update(RefreshTokenEntity)
     .set({ revokedAt: new Date() })
@@ -373,4 +380,109 @@ export async function updateMyProfile(
   user.name = dto.name;
   await users().save(user);
   return toPublicUser(user);
+}
+
+/** Respuesta de la verificación manual de correo. */
+export interface VerifyEmailManuallyResult {
+  message: string;
+  /** true si ya estaba verificado (la llamada es idempotente). */
+  alreadyVerified: boolean;
+  user: PublicUser;
+}
+// verifyEmailManually = verificar correo a mano: un ADMIN marca la
+// cuenta como verificada cuando el enlace por email no llega.
+// Limpia el token de verificación (el enlace viejo deja de servir)
+// y registra quién lo hizo en `emailVerifiedByUserId` (el cuándo es
+// `emailVerifiedAt`). Idempotente: si ya estaba verificado, no se
+// mueve la fecha ni se pisa quién lo verificó, y responde igual de
+// bien. No activa cuentas desactivadas: eso es otra acción.
+export async function verifyEmailManually(
+  userId: string,
+  adminId: string,
+): Promise<VerifyEmailManuallyResult> {
+  const user = await users().findOneBy({ id: userId });
+  if (!user) throw new NotFoundError("Usuario no encontrado.");
+
+  if (user.emailVerifiedAt) {
+    // Ya verificado: solo se limpia un token que hubiera quedado.
+    await users().update(user.id, {
+      emailVerificationTokenHash: null,
+      emailVerificationExpiresAt: null,
+    });
+    return {
+      message: "El correo ya estaba verificado.",
+      alreadyVerified: true,
+      user: toPublicUser(user),
+    };
+  }
+
+  const verifiedAt = new Date();
+  await users().update(user.id, {
+    emailVerifiedAt: verifiedAt,
+    emailVerifiedByUserId: adminId,
+    emailVerificationTokenHash: null,
+    emailVerificationExpiresAt: null,
+  });
+  user.emailVerifiedAt = verifiedAt;
+  user.emailVerifiedByUserId = adminId;
+  return {
+    message: "Correo verificado manualmente. Ya puede iniciar sesión.",
+    alreadyVerified: false,
+    user: toPublicUser(user),
+  };
+}
+
+/** Respuesta del cambio de contraseña por un ADMIN. */
+export interface SetUserPasswordAsAdminResult {
+  message: string;
+  user: PublicUser;
+}
+
+// setUserPasswordAsAdmin = poner contraseña como ADMIN: un ADMIN
+// fija la contraseña nueva de otro usuario SIN pedir la anterior
+// (la olvidó y el enlace por correo no llega; se la dicta en
+// persona). Misma política que el resto: 12–128 caracteres, que
+// valida el DTO con 422 antes de llegar aquí. Se guarda solo el
+// hash (bcrypt, el servicio de siempre), se revoca TODA sesión del
+// usuario (refresh tokens) y muere cualquier enlace de
+// restablecimiento pendiente, para que un enlace viejo no pise la
+// contraseña recién puesta. NO verifica el correo de paso: eso es
+// la otra acción, separada. Auditoría quién/cuándo: no había
+// columna ni log de auditoría en el proyecto, así que queda en dos
+// columnas de `users` (`adminPasswordChangedByUserId` /
+// `adminPasswordChangedAt`), el mismo patrón que
+// `emailVerifiedByUserId`; sin tabla nueva.
+export async function setUserPasswordAsAdmin(
+  userId: string,
+  adminId: string,
+  dto: AdminSetPasswordDto,
+): Promise<SetUserPasswordAsAdminResult> {
+  const user = await users().findOneBy({ id: userId });
+  if (!user) throw new NotFoundError("Usuario no encontrado.");
+
+  // El hash se calcula ANTES de abrir la transacción: bcrypt es
+  // lento a propósito y no debe tener la transacción abierta.
+  const passwordHash = await hashPassword(dto.newPassword);
+  const changedAt = new Date();
+
+  // Usuario + revocación de sesiones: todo o nada. Guardado parcial
+  // por id, sin guardar la entidad completa cargada (ver la lección
+  // de caja: guardar el padre completo puede borrar hijos recién
+  // insertados). La contraseña en claro nunca se guarda ni se
+  // registra en logs: solo viaja en el body de esta petición.
+  await AppDataSource.transaction(async (manager) => {
+    await manager.update(UserEntity, user.id, {
+      passwordHash,
+      passwordResetTokenHash: null,
+      passwordResetExpiresAt: null,
+      adminPasswordChangedByUserId: adminId,
+      adminPasswordChangedAt: changedAt,
+    });
+    await revokeAllSessions(user.id, manager);
+  });
+
+  return {
+    message: "Contraseña actualizada. El usuario debe iniciar sesión de nuevo.",
+    user: toPublicUser(user),
+  };
 }

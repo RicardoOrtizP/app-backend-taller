@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { validateDto } from "../../../middlewares/validate-dto.js";
 import {
+  AdminSetPasswordDto,
   ChangePasswordDto,
   LoginDto,
   RegisterUserDto,
@@ -19,8 +20,10 @@ import {
   requestResetController,
   resendVerificationController,
   resetPasswordController,
+  setUserPasswordAsAdminController,
   updateMyProfileController,
   verifyEmailController,
+  verifyEmailManuallyController,
 } from "../controllers/auth.controller.js";
 import { authenticate } from "../../../middlewares/authenticate.js";
 import {
@@ -28,6 +31,8 @@ import {
   VerifyEmailDto,
 } from "../dtos/verify-email.dto.js";
 import { UpdateMyProfileDto } from "../dtos/update-my-profile.dto.js";
+import { validateParams } from "../../../middlewares/validate-params.js";
+import { IdParamDto } from "../../../common/dtos/id-param.dto.js";
 
 const router = Router();
 
@@ -74,6 +79,30 @@ router.post(
   "/verify-email",
   validateDto(VerifyEmailDto),
   asyncHandler(verifyEmailController),
+);
+
+/**
+ * Administración de cuentas: SOLO ADMIN. El permiso
+ * `auth:account-recovery` lo tiene únicamente ADMIN en
+ * `ROLE_PERMISSIONS` (MANAGER y USER reciben 403). Son las dos
+ * acciones en persona del taller: verificar un correo a mano y
+ * poner una contraseña nueva sin pedir la anterior. Orden fijo:
+ * authenticate, autorización, validación y controlador.
+ */
+router.post(
+  "/admin/users/:id/verify-email",
+  authenticate,
+  // requirePermission('auth:account-recovery'),
+  validateParams(IdParamDto),
+  asyncHandler(verifyEmailManuallyController),
+);
+router.patch(
+  "/admin/users/:id/password",
+  authenticate,
+  // requirePermission('auth:account-recovery'),
+  validateParams(IdParamDto),
+  validateDto(AdminSetPasswordDto),
+  asyncHandler(setUserPasswordAsAdminController),
 );
 
 export default router;

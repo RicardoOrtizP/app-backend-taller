@@ -1,3 +1,8 @@
+import {
+  registerDecorator,
+  type ValidationArguments,
+  type ValidationOptions,
+} from "class-validator";
 import { ValidationError } from "../../errors/http-errors.js";
 
 export function isIsoDate(date: string): boolean {
@@ -34,3 +39,35 @@ export function assertBusinessDate(
   if (value < today && value !== previousValue)
     throw new ValidationError(`${label} no puede ser anterior a hoy.`);
 }
+
+export function IsCalendarDate(
+  validationOptions?: ValidationOptions,
+): PropertyDecorator {
+  return (target: object, propertyName: string | symbol) => {
+    registerDecorator({
+      name: "isCalendarDate",
+      target: target.constructor,
+      propertyName: propertyName.toString(),
+      // Solo se incluye si viene: con exactOptionalPropertyTypes,
+      // options: undefined no es asignable.
+      ...(validationOptions ? { options: validationOptions } : {}),
+      validator: {
+        validate: (value: unknown) => isCalendarDateValue(value),
+        defaultMessage: () => "La fecha debe tener formato YYYY-MM-DD.",
+      },
+    });
+  };
+}
+
+export const isCalendarDateValue = (value: unknown): boolean => {
+  if (typeof value !== "string") return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const [, year, month, day] = match;
+  const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  return (
+    date.getUTCFullYear() === Number(year) &&
+    date.getUTCMonth() === Number(month) - 1 &&
+    date.getUTCDate() === Number(day)
+  );
+};

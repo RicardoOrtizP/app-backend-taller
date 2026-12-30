@@ -25,6 +25,8 @@ export interface PublicCashMovement {
   paymentMethod: string | null;
   orderId: string | null;
   creditPaymentId: string | null;
+  bankAccountId: string | null;
+  bankAccountLabel: string | null;
   createdByUserId: string | null;
   createdAt: Date;
 }
@@ -59,6 +61,8 @@ export function toPublicCashMovement(
     paymentMethod: m.paymentMethod,
     orderId: m.orderId,
     creditPaymentId: m.creditPaymentId,
+    bankAccountId: m.bankAccountId ?? null,
+    bankAccountLabel: m.bankAccountLabel ?? null,
     createdByUserId: m.createdByUserId,
     createdAt: m.createdAt,
   };
@@ -96,17 +100,24 @@ function sessions() {
 // getOpenSession - obtener sesion abierta, devuelve la ABIERTA, o null si no hay ninguna
 export async function getOpenSession(
   manager?: EntityManager,
+  withMovements = false,
 ): Promise<CashSessionEntity | null> {
   const repo = manager ? manager.getRepository(CashSessionEntity) : sessions();
   return repo.findOne({
     where: { status: "ABIERTA" },
-    relations: { movements: true },
+    relations: withMovements ? { movements: true } : {},
     order: { openedAt: "DESC" },
   });
 }
 
-// Esperado de una sesion: apertura + Σ INGRESO - Σ GASTO
-// computeExpectedCents = calcular monto esperado: apertura más ingresos menos gastos de la sesión.
+/** Esperado de una sesión: apertura + Σ INGRESO - Σ GASTO, solo en efectivo. */
+// computeExpectedCents = calcular monto esperado: apertura más ingresos
+// menos gastos EN EFECTIVO de la sesión. Solo cuentan los movimientos
+// con paymentMethod null (manuales viejos: efectivo físico) o
+// 'EFECTIVO'. Un INGRESO por TRANSFERENCIA o DEPOSITO (p. ej. el
+// anticipo de un pedido de banco, que createOrder también registra en
+// caja) es dinero del banco, no de la gaveta: no debe inflar el
+// esperado en vivo ni la diferencia al cierre.
 export async function computeExpectedCents(
   manager: EntityManager,
   sessionId: string,
@@ -115,11 +126,13 @@ export async function computeExpectedCents(
   const movements = await manager
     .getRepository(CashMovementEntity)
     .find({ where: { cashSessionId: sessionId } });
-  return movements.reduce(
-    (total, m) =>
-      total + (m.type === "INGRESO" ? m.amountCents : -m.amountCents),
-    openingCents,
-  );
+  return movements
+    .filter((m) => m.paymentMethod == null || m.paymentMethod === "EFECTIVO")
+    .reduce(
+      (total, m) =>
+        total + (m.type === "INGRESO" ? m.amountCents : -m.amountCents),
+      openingCents,
+    );
 }
 
 // getOpenSessionExpectedCents = esperado actual de la caja abierta:
@@ -137,6 +150,67 @@ export async function getOpenSessionExpectedCents(): Promise<number | null> {
   );
 }
 
+/**Datos de un movimiento automatico de caja (ingreso o egreso) */
+export interface RecordCashMovementInput {
+  concept: string;
+  amountCents: number;
+  paymentMethod?: "EFECTIVO" | "TRANSFERENCIA" | "DEPOSITO" | null;
+  orderId?: string | null;
+  creditPaymentId?: string | null;
+  /** Cuenta destino (transferencia/depósito): referencia + foto "Titular ····4821". */
+  bankAccountId?: string | null;
+  bankAccountLabel?: string | null;
+  createdByUserId?: string | null;
+}
+/**
+ * Registra un movimiento automático (INGRESO o GASTO) en la sesión
+ * abierta, si la hay, dentro de la transacción que lo origina.
+ * Devuelve true si se registró, false si no había caja abierta: el
+ * llamador decide si eso es un aviso (`cashSessionMissing`) o un
+ * error. El método se guarda tal cual: `computeExpectedCents` solo
+ * cuenta el efectivo (null o EFECTIVO), así que un ingreso o egreso
+ * de banco queda registrado sin tocar el efectivo esperado.
+ */
+// recordCashMovementIfOpen = registrar movimiento en caja si está abierta: crea el movimiento automático con su método y cuenta, o devuelve false si no hay caja.
+async function recordCashMovementIfOpen(
+  manager: EntityManager,
+  type: "INGRESO" | "GASTO",
+  input: RecordCashMovementInput,
+): Promise<boolean> {
+  const session = await getOpenSession(manager);
+  if (!session) return false;
+  const gasto = await manager.getRepository(CashMovementEntity).save(
+    manager.getRepository(CashMovementEntity).create({
+      cashSessionId: session.id,
+      type,
+      concept: input.concept,
+      amountCents: input.amountCents,
+      paymentMethod: input.paymentMethod ?? "EFECTIVO",
+      orderId: input.orderId ?? null,
+      creditPaymentId: input.creditPaymentId ?? null,
+      bankAccountId: input.bankAccountId ?? null,
+      bankAccountLabel: input.bankAccountLabel ?? null,
+      createdByUserId: input.createdByUserId ?? null,
+    }),
+  );
+  console.log("gasto", JSON.stringify(gasto));
+  // El esperado guardado se mantiene al día: si no, queda en la
+  // apertura hasta el cierre y quien lo lea (el dashboard) muestra
+  // solo eso. Se recalcula desde todos los movimientos, así que un
+  // solo movimiento nuevo corrige también sesiones viejas. Un
+  // movimiento de banco no cambia el esperado (computeExpectedCents
+  // lo ignora), pero recalcular igual mantiene la sesión consistente.
+  session.expectedCents = await computeExpectedCents(
+    manager,
+    session.id,
+    session.openingCents,
+  );
+  await manager
+    .getRepository(CashSessionEntity)
+    .save({ id: session.id, expectedCents: session.expectedCents });
+  return true;
+}
+
 /**
  * Registra un Ingreso en la sesión abierta, si la hay, dentro de la transaccion que lo origina (abono a credito en efectivo).
  * Devuelve true si se registró, false si no habia caja abierta
@@ -144,37 +218,25 @@ export async function getOpenSessionExpectedCents(): Promise<number | null> {
  */
 export async function recordCashIncomeIfOpen(
   manager: EntityManager,
-  input: {
-    concept: string;
-    amountCents: number;
-    paymentMethod?: "EFECTIVO" | "TRANSFERENCIA" | "DEPOSITO" | null;
-    orderId?: string | null;
-    creditPaymentId?: string | null;
-    createdByUserId: string | null;
-  },
+  input: RecordCashMovementInput,
 ): Promise<boolean> {
-  const session = await getOpenSession(manager);
-  if (!session) return false;
-  await manager.getRepository(CashMovementEntity).save(
-    manager.getRepository(CashMovementEntity).create({
-      cashSessionId: session.id,
-      type: "INGRESO",
-      concept: input.concept,
-      amountCents: input.amountCents,
-      paymentMethod: input.paymentMethod ?? "EFECTIVO",
-      orderId: input.orderId ?? null,
-      creditPaymentId: input.creditPaymentId ?? null,
-      createdByUserId: input.createdByUserId ?? null,
-    }),
-  );
-  // Mantener el esperado guardado al día (ver recordCashIncomeIfOpen).
-  // session.expectedCents = await computeExpectedCents(
-  //   manager,
-  //   session.id,
-  //   session.openingCents,
-  // );
-  // await manager.getRepository(CashSessionEntity).save(session);
-  return true;
+  return recordCashMovementIfOpen(manager, "INGRESO", input);
+}
+
+/**
+ * Registra un EGRESO (GASTO) en la sesión abierta, si la hay,
+ * dentro de la transacción que lo origina (devolución al cancelar
+ * un pedido, con su método y su cuenta si salió del banco). En
+ * efectivo baja el efectivo esperado vía `computeExpectedCents`;
+ * por transferencia/depósito no lo toca. Devuelve true si se
+ * registró, false si no había caja abierta.
+ */
+// recordCashExpenseIfOpen = registrar egreso en caja si está abierta: crea el GASTO automático (devolución) o devuelve false si no hay caja.
+export async function recordCashExpenseIfOpen(
+  manager: EntityManager,
+  input: RecordCashMovementInput,
+): Promise<boolean> {
+  return recordCashMovementIfOpen(manager, "GASTO", input);
 }
 
 // openCashSession - abrir sesion de caja
@@ -202,7 +264,7 @@ export async function openCashSession(
 
 // getCurrentCashSession - obtener caja actual, devuelve la sesión ABIERTA, o 404 si no hay ninguna
 export async function getCurrentCashSession(): Promise<PublicCashSession> {
-  const session = await getOpenSession();
+  const session = await getOpenSession(undefined, true);
 
   if (!session) throw new NotFoundError("No hay una caja abierta.");
 
@@ -210,6 +272,13 @@ export async function getCurrentCashSession(): Promise<PublicCashSession> {
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   );
 
+  // Esperado en vivo, solo efectivo: corrige también sesiones cuyo
+  // expectedCents guardado quedó inflado por movimientos de banco.
+  session.expectedCents = await computeExpectedCents(
+    AppDataSource.manager,
+    session.id,
+    session.openingCents,
+  );
   return toPublicCashSession(session, true);
 }
 
@@ -225,7 +294,7 @@ export async function createCashMovement(
         "No hay una caja abierta. Abre la caja antes de registrar movimientos.",
       );
     }
-    return manager.getRepository(CashMovementEntity).save(
+    const created = await manager.getRepository(CashMovementEntity).save(
       manager.getRepository(CashMovementEntity).create({
         cashSessionId: session.id,
         type: dto.type,
@@ -236,6 +305,16 @@ export async function createCashMovement(
         createdByUserId: userId,
       }),
     );
+    // mantener el esperado guardado al dia
+    session.expectedCents = await computeExpectedCents(
+      manager,
+      session.id,
+      session.openingCents,
+    );
+    await manager
+      .getRepository(CashSessionEntity)
+      .save({ id: session.id, expectedCents: session.expectedCents });
+    return created;
   });
   return toPublicCashMovement(movement);
 }

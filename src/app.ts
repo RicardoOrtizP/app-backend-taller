@@ -12,6 +12,8 @@ import inventoryRouter from "./modules/inventory/routes/inventory.routes.js";
 import cashRouter from "./modules/cash/routes/cash.routes.js";
 import creditsRouter from "./modules/credits/routes/credits.router.js";
 import dashboardRouter from "./modules/dashboard/dashboard.routes.js";
+import notificationsRouter from "./modules/notifications/notifications.router.js";
+import bankAccountsRouter from "./modules/bank-accounts/bank-accounts.routes.js";
 
 // export function createApp() {
 export const app = express();
@@ -38,6 +40,8 @@ app.use("/api/inventory", inventoryRouter);
 app.use("/api/cash", cashRouter);
 app.use("/api/credits", creditsRouter);
 app.use("/api/dashboard", dashboardRouter);
+app.use("/api/notifications", notificationsRouter);
+app.use("/api/bank-accounts", bankAccountsRouter);
 // app.use('/api/supplies', suppliesRouter);
 
 app.use(notFound);

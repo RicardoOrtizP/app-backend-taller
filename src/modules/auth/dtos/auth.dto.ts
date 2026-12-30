@@ -56,3 +56,14 @@ export class ChangePasswordDto {
   })
   newPassword!: string;
 }
+
+export class AdminSetPasswordDto {
+  @IsString({ message: "La nueva contraseña debe ser texto." })
+  @MinLength(8, {
+    message: "La nueva contraseña debe tener mínimo 8 caracteres.",
+  })
+  @MaxLength(128, {
+    message: "La nueva contraseña debe tener máximo 128 caracteres.",
+  })
+  newPassword!: string;
+}

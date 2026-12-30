@@ -19,10 +19,12 @@ import { RegisterCustomerDto } from "../../customers/dtos/register-customer.dto.
 import { CreateOrderItemDto } from "./create-order-item.dto.js";
 import {
   CREDIT_WEEKS_OPTIONS,
+  DEPOSIT_METHODS,
   DISCOUNT_TYPES,
   PAYMENT_TYPES,
   REFERENCE_SOURCES,
   RFC_PATTERN,
+  type DepositMethod,
   type DiscountType,
   type PaymentType,
   type ReferenceSource,
@@ -85,6 +87,33 @@ export class CreateOrderDto {
   @Min(0, { message: "El monto de descuento no puede ser negativo." })
   discountCents?: number;
 
+  /**
+   * Método con el que se pagó el anticipo: LIBRE con cualquier tipo
+   * de pago (contado o crédito). Si no viene, el servicio resuelve
+   * por defecto EFECTIVO→EFECTIVO y TRANSFERENCIA→TRANSFERENCIA; en
+   * CRÉDITO sin método el anticipo no se registra solo
+   * (retrocompatible). Sin anticipo se ignora. La cuenta destino sí
+   * se valida contra el método resuelto (ver `depositBankAccountId`).
+   */
+  @IsOptional()
+  @IsIn([...DEPOSIT_METHODS], { message: "Método de anticipo no válido." })
+  depositMethod?: DepositMethod;
+
+  /**
+   * Cuenta bancaria destino del anticipo. La coherencia con el
+   * método resuelto se valida en el servicio (422 con
+   * `depositBankAccountId`, igual que la cuenta de un abono):
+   * anticipo por TRANSFERENCIA/DEPOSITO exige una cuenta activa
+   * existente; en EFECTIVO no lleva cuenta; y en CRÉDITO sin
+   * `depositMethod` tampoco (sin método de banco no hay cuenta).
+   * Sin anticipo se ignora, igual que `depositMethod`.
+   */
+  @IsOptional()
+  @IsUUID("4", {
+    message: "La cuenta destino del anticipo debe ser un UUID válido.",
+  })
+  depositBankAccountId?: string;
+
   /** Anticipo inicial en centavos; no puede superar el total (se valida en el servicio). */
   @IsOptional()
   @Type(() => Number)
@@ -97,7 +126,7 @@ export class CreateOrderDto {
   @Type(() => Number)
   @IsInt({ message: "Las semanas deben ser un número entero." })
   @IsIn([...CREDIT_WEEKS_OPTIONS], {
-    message: "Las semanas del crédito deben ser 2, 4, 6 u 8.",
+    message: "Las semanas del crédito deben ser 1, 2, 4, 6 u 8.",
   })
   creditWeeks?: number;
 
@@ -111,14 +140,25 @@ export class CreateOrderDto {
     message: "La razón social no puede tener más de 200 caracteres.",
   })
   billingRazonSocial?: string;
-
+  /*
   @IsOptional()
   @IsString({ message: "El RFC debe ser texto." })
   @Transform(({ value }) =>
     typeof value === "string" ? value.trim().toUpperCase() : value,
   )
   @Matches(RFC_PATTERN, { message: "El RFC no tiene un formato válido." })
-  billingRfc?: string;
+  billingRfc?: string;*/
+  @IsOptional()
+  @IsString({ message: "El RFC debe ser texto." })
+  @Transform(({ value }) => {
+    if (typeof value !== "string") return value;
+    const trimmed = value.trim().toUpperCase();
+    // Vacío = sin dato: null, para que @IsOptional salte el formato
+    // y en edición signifique borrar el RFC guardado.
+    return trimmed === "" ? null : trimmed;
+  })
+  @Matches(RFC_PATTERN, { message: "El RFC no tiene un formato válido." })
+  billingRfc?: string | null;
 
   @IsOptional()
   @IsString({ message: "El régimen fiscal debe ser texto." })

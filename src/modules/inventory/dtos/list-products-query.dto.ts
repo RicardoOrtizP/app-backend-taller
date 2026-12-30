@@ -24,4 +24,12 @@ export class ListProductsQueryDto extends PaginationQueryDto {
   )
   @IsBoolean({ message: "lowStock debe ser verdadero o falso." })
   lowStock?: boolean;
+
+  /** true = solo activos, false = solo en pausa (temporada). */
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === "true" ? true : value === "false" ? false : value,
+  )
+  @IsBoolean({ message: "isActive debe ser verdadero o falso." })
+  isActive?: boolean;
 }

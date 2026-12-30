@@ -2,9 +2,15 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  OneToMany,
   PrimaryColumn,
+  PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from "typeorm";
+import { ProductVariantEntity } from "./product-variant.entity.js";
+import type { ProductVariantEntity as ProductVariantEntityType } from "./product-variant.entity.js";
+import { ProductOptionGroupEntity } from "./product-option-group.entity.js";
+import type { ProductOptionGroupEntity as ProductOptionGroupEntityType } from "./product-option-group.entity.js";
 
 export type AlertOperator = "MENOR_QUE" | "MENOR_O_IGUAL";
 export const ALERT_OPERATORS: readonly AlertOperator[] = [
@@ -14,11 +20,14 @@ export const ALERT_OPERATORS: readonly AlertOperator[] = [
 
 @Entity("products")
 export class ProductEntity {
-  @PrimaryColumn("uuid")
+  @PrimaryGeneratedColumn("uuid")
   id!: string;
 
   @Column({ type: "varchar", length: 120, unique: true })
   name!: string;
+
+  @Column({ type: "varchar", length: 500, nullable: true })
+  description!: string | null;
 
   @Column({ type: "varchar", length: 60, unique: true })
   sku!: string;
@@ -54,11 +63,18 @@ export class ProductEntity {
   @Column({ type: "varchar", length: 20, default: "MENOR_QUE" })
   alertOperator!: AlertOperator;
 
-  //   @Column({ type: 'varchar', length: 20, default: 'MENOR_QUE' })
-  //   alertOperator!: AlertOperator;
-
   @Column({ type: "boolean", default: true, name: "is_active" })
   isActive!: boolean;
+
+  @OneToMany(() => ProductVariantEntity, (variant) => variant.product, {
+    cascade: true,
+  })
+  variants!: ProductVariantEntityType[];
+
+  @OneToMany(() => ProductOptionGroupEntity, (group) => group.product, {
+    cascade: true,
+  })
+  optionGroups!: ProductOptionGroupEntityType[];
 
   @CreateDateColumn({ type: "timestamptz", name: "created_at" })
   createdAt!: Date;

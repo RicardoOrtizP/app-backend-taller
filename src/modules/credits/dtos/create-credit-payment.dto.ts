@@ -3,6 +3,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
   Min,
 } from "class-validator";
@@ -16,6 +17,15 @@ export class CreateCreditPaymentDto {
     message: "El método debe ser EFECTIVO, TRANSFERENCIA o DEPOSITO.",
   })
   method!: "EFECTIVO" | "TRANSFERENCIA" | "DEPOSITO";
+
+  /**
+   * Cuenta destino: obligatoria en TRANSFERENCIA/DEPOSITO (debe
+   * existir y estar activa) y prohibida en EFECTIVO. La coherencia
+   * se valida en el servicio con 422 en `bankAccountId`.
+   */
+  @IsOptional()
+  @IsUUID("4", { message: "La cuenta destino debe ser un UUID válido." })
+  bankAccountId?: string;
 
   @IsOptional()
   @IsString({ message: "La nota debe ser texto." })

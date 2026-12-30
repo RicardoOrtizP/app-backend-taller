@@ -11,6 +11,7 @@ import { OrderEntity } from "./order.entity.js";
 import { ProductEntity } from "../../inventory/entities/product.entity.js";
 import type { OrderEntity as OrderEntityType } from "./order.entity.js";
 import type { ProductEntity as ProductEntityType } from "../../inventory/entities/product.entity.js";
+import type { OrderItemConfiguration } from "./../types/order.types.js";
 
 @Entity({ name: "order_items" })
 export class OrderItemEntity {
@@ -49,6 +50,9 @@ export class OrderItemEntity {
   @Column({ type: "int" })
   quantity!: number;
 
+  @Column({ type: "int", nullable: true, name: "reserved_quantity" })
+  reservedQuantity!: number | null;
+
   /** Producto del catálogo del que se toma este artículo (reserva stock). */
   @ManyToOne(() => ProductEntity, { onDelete: "SET NULL", nullable: true })
   @JoinColumn({ name: "product_id" })
@@ -64,6 +68,12 @@ export class OrderItemEntity {
   /** quantity × unitPriceCents; null mientras no haya precio. */
   @Column({ type: "int", nullable: true, name: "subtotal_cents" })
   subtotalCents!: number | null;
+
+  @Column({ type: "uuid", nullable: true, name: "variant_id" })
+  variantId!: string | null;
+
+  @Column({ type: "simple-json", nullable: true })
+  configuration!: OrderItemConfiguration | null;
 
   @CreateDateColumn({ type: "timestamptz", name: "created_at" })
   createdAt!: Date;

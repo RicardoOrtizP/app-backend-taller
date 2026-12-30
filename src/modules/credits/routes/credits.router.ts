@@ -6,7 +6,7 @@ import { validateQuery } from "../../../middlewares/validate-query.js";
 import { asyncHandler } from "../../../middlewares/async-handler.js";
 import {
   getCreditByIdController,
-  listCreditInstallmentsController,
+  getCreditsCorteController,
   listCreditsByCustomerController,
   listCreditsController,
   payCreditController,
@@ -23,10 +23,13 @@ router.use(authenticate);
 
 router.get(
   "/",
-  //   requirePermission('credits:read'),
+  // requirePermission('credits:read'),
   validateQuery(ListCreditsQueryDto),
   asyncHandler(listCreditsController),
 );
+// ANTES de /:id: si no, 'by-customer' y 'corte' se interpretarían
+// como un id y fallarían la validación UUID. Mismo permiso que el
+// listado; el corte no lleva query.
 router.get(
   "/by-customer",
   // requirePermission('credits:read'),
@@ -34,23 +37,21 @@ router.get(
   asyncHandler(listCreditsByCustomerController),
 );
 router.get(
+  "/corte",
+  // requirePermission('credits:read'),
+  asyncHandler(getCreditsCorteController),
+);
+router.get(
   "/:id",
-  //   requirePermission('credits:read'),
+  // requirePermission('credits:read'),
   validateParams(IdParamDto),
   asyncHandler(getCreditByIdController),
 );
-router.get(
-  "/:id/installments",
-  //   requirePermission('credits:read'),
-  validateParams(IdParamDto),
-  asyncHandler(listCreditInstallmentsController),
-);
 router.post(
   "/:id/payments",
-  //   requirePermission('credits:update'),
+  // requirePermission('credits:update'),
   validateParams(IdParamDto),
   validateDto(CreateCreditPaymentDto),
   asyncHandler(payCreditController),
 );
-
 export default router;

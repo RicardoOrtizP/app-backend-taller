@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import type { ListCreditsQueryDto } from "../dtos/list-credits-query.dto.js";
 import {
   getCreditById,
-  listCreditInstallments,
+  getCreditsCorte,
   listCredits,
   listCreditsByCustomer,
   payCredit,
@@ -23,31 +23,6 @@ export const listCreditsController = async (
   res.json(await listCredits(query));
 };
 
-export const getCreditByIdController = async (
-  req: Request,
-  res: Response,
-): Promise<void> => {
-  const params = req.params as unknown as IdParamDto;
-  res.json(await getCreditById(params.id));
-};
-
-export const listCreditInstallmentsController = async (
-  req: Request,
-  res: Response,
-): Promise<void> => {
-  const params = req.params as unknown as IdParamDto;
-  res.json(await listCreditInstallments(params.id));
-};
-
-export const payCreditController = async (
-  req: Request,
-  res: Response,
-): Promise<void> => {
-  const params = req.params as unknown as IdParamDto;
-  const dto = req.body as CreateCreditPaymentDto;
-  res.json(await payCredit(params.id, dto, getAuthUser(res).id));
-};
-
 // listCreditsByCustomerController = listar créditos agrupados por cliente:
 // cada grupo trae todos sus créditos y sus totales reales (pagina clientes).
 export const listCreditsByCustomerController = async (
@@ -56,4 +31,33 @@ export const listCreditsByCustomerController = async (
 ): Promise<void> => {
   const query = req.query as unknown as ListCreditsQueryDto;
   res.json(await listCreditsByCustomer(query));
+};
+
+// getCreditsCorteController = obtener corte de créditos: resumen
+// por cobrar y saldo por cliente, vencidos primero.
+export const getCreditsCorteController = async (
+  _req: Request,
+  res: Response,
+): Promise<void> => {
+  res.json(await getCreditsCorte());
+};
+
+export const getCreditByIdController = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  res.json(await getCreditById(String(req.params.id)));
+};
+
+export const payCreditController = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  res.json(
+    await payCredit(
+      String(req.params.id),
+      req.body as CreateCreditPaymentDto,
+      getAuthUser(res).id,
+    ),
+  );
 };

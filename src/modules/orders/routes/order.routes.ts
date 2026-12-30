@@ -4,6 +4,7 @@ import { validateQuery } from "../../../middlewares/validate-query.js";
 import { ListOrdersQueryDto } from "../dtos/list-order-query.dto.js";
 import { asyncHandler } from "../../../middlewares/async-handler.js";
 import {
+  cancelOrderController,
   confirmOrderController,
   createOrderController,
   getItemsRankingController,
@@ -11,8 +12,10 @@ import {
   getOrderReceiptController,
   listKanbanController,
   listOrderHistoryController,
+  listOrderPaymentsController,
   listOrdersController,
   quoteOrderController,
+  registerOrderPaymentController,
   updateOrderController,
   updateOrderStatusController,
 } from "../controllers/order.controller.js";
@@ -26,6 +29,8 @@ import { validateDto } from "../../../middlewares/validate-dto.js";
 import { QuoteOrderDto } from "../dtos/quote-order.dto.js";
 import { UpdateOrderStatusDto } from "../dtos/update-order-status.dto.js";
 import { UpdateOrderDto } from "../dtos/update-order.dto.js";
+import { CreateOrderPaymentDto } from "../dtos/create-order-payment.dto.js";
+import { CancelOrderDto } from "../dtos/cancel-order.dto.js";
 
 const router = Router();
 router.use(authenticate);
@@ -98,6 +103,27 @@ router.patch(
   validateParams(IdParamDto),
   validateDto(UpdateOrderStatusDto),
   asyncHandler(updateOrderStatusController),
+);
+
+router.post(
+  "/:id/payments",
+  validateParams(IdParamDto),
+  validateDto(CreateOrderPaymentDto),
+  asyncHandler(registerOrderPaymentController),
+);
+
+router.get(
+  "/:id/payments",
+  // requirePermission('orders:read'),
+  validateParams(IdParamDto),
+  asyncHandler(listOrderPaymentsController),
+);
+router.post(
+  "/:id/cancel",
+  // requirePermission('orders:update'),
+  validateParams(IdParamDto),
+  validateDto(CancelOrderDto),
+  asyncHandler(cancelOrderController),
 );
 
 export default router;

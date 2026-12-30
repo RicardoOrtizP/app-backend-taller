@@ -1,39 +1,37 @@
 import type { Server as HttpServer } from "node:http";
 import { Server as SocketIOServer, type Socket } from "socket.io";
 import { verifyAccessToken } from "../modules/auth/services/token.service.js";
-/**
- * Notificaciones en tiempo real (Socket.IO)
- *
- * Solo hay un evento por ahora 'order.delivered', que avisa a los administradores conectados, cuando un pedido pasa a ENTREGADO.
- * El socket se autentica con el MISMO access token JWT de la API
- * (va en socket.handshake.auth.token) sin token válido no hay conexion. Solo los sockets con rol ADMIN entran a la sala admins
- * y la notificacion excluye a quien marcó la entrega (ese usuario ya lo ve en su panel)
- *
- * Si el servidor de Scoket.IO no está iniciado (tests, scripts), las funciones de emision
- * no hacen nada: notificar nunca debe romper
- * el cambio de estado del pedido
- */
-
-// Sala a la que se une los administradores conectados
+import type { StockNotification } from "../modules/notifications/notifications.service.js";
+/** Sala a la que se unen los administradores conectados. */
 export const ADMINS_ROOM = "admins";
-// Evento que se emite cuando un pedido se entrega
+
+/** Evento que se emite cuando un pedido se entrega. */
 export const ORDER_DELIVERED_EVENT = "order:delivered";
 
-// Payload de order:delyvered lo minimo para el aviso en el panel
+/** Evento que se emite cuando nacen notificaciones persistentes nuevas. */
+export const NOTIFICATION_CREATED_EVENT = "notification:created";
+
+/** Payload de `notification:created`: solo las notificaciones recién creadas. */
+export interface NotificationCreatedPayload {
+  notifications: StockNotification[];
+}
+
+/** Payload de `order:delivered`: lo mínimo para el aviso en el panel. */
 export interface OrderDeliveredPayload {
   orderId: string;
   folio: string;
   customerName: string;
   totalCents: number;
-  // Fecha de entrega en ISO (la que guardo deliveredAt)
+  /** Fecha de entrega en ISO (la que guardó `deliveredAt`). */
   deliveredAt: string;
-  // Quien marco la entrefa; null si no se conoce
+  /** Quien marcó la entrega; null si no se conoce. */
   deliveredByUserId: string | null;
 }
 
-// initRealtime = iniciar tiempo real: crea el servidor Socket.IO sobre el servidor HTTP y lo protege con el JWT
+// initRealtime = iniciar tiempo real: crea el servidor Socket.IO sobre el servidor HTTP y lo protege con el JWT de acceso.
 let io: SocketIOServer | null = null;
-// socketsByUserId = sockers por usuario mapa userId -> ids de socket
+
+// socketsByUserId = sockets por usuario: mapa userId -> ids de socket, para excluir a quien entrega del aviso.
 const socketsByUserId = new Map<string, Set<string>>();
 
 /** Saca el token de un header `Authorization: Bearer <token>` (Postman). */
@@ -49,6 +47,12 @@ function tokenFromAuthorizationHeader(
 
 /** Resuelve el token de acceso del handshake: payload `auth` primero, header después. */
 // resolveHandshakeToken = resolver token del handshake: primero el payload auth de Socket.IO, luego el header Authorization.
+// OJO: el parámetro se tipa con el `Socket` propio de socket.io, NO con un
+// tipo estructural escrito a mano. Con `exactOptionalPropertyTypes: true`
+// en el tsconfig, un tipo como `{ headers: { authorization?: string } }`
+// rechaza el `string | undefined` real de `handshake.headers` y el build
+// falla con "Type 'string | undefined' is not assignable...". Usando el
+// tipo oficial no hay nada que comparar: es el mismo tipo que recibe.
 function resolveHandshakeToken(socket: Socket): string | undefined {
   const fromAuth = socket.handshake.auth?.token;
   if (typeof fromAuth === "string" && fromAuth.trim() !== "") return fromAuth;
@@ -57,15 +61,14 @@ function resolveHandshakeToken(socket: Socket): string | undefined {
 
 export function initRealtime(httpServer: HttpServer): SocketIOServer {
   io = new SocketIOServer(httpServer, {
-    transports: ["websocket"],
     cors: {
-      origin: "*", //process.env.FRONTEND_URL ?? "http://localhost:5173",
-      methods: ["GET", "POST"],
+      origin: process.env.FRONTEND_URL ?? "http://localhost:5173",
       credentials: true,
     },
   });
 
-  // 1 autenticar: mismo JWT de acceso que las API REST. desde auth.token
+  // 1º autenticar: mismo JWT de acceso que la API REST, desde `auth.token`
+  // o desde el header `Authorization` (ver comentario del módulo).
   io.use((socket, next) => {
     const token = resolveHandshakeToken(socket);
     if (!token) {
@@ -87,22 +90,18 @@ export function initRealtime(httpServer: HttpServer): SocketIOServer {
     }
   });
 
-  io.engine.on("connection_error", (err) => {
-    console.log("Motivo del rechazo:", err.code, err.message, err.context);
-  });
-
   io.on("connection", (socket) => {
     const userId = socket.data.user?.id as string | undefined;
     const role = socket.data.user?.role as string | undefined;
-    console.log("usuario conectado", socket.data.user);
-    // 2- registrar el socket por usuario (para excluirlo luego si entrega)
+
+    // 2º registrar el socket por usuario (para excluirlo luego si entrega).
     if (userId) {
       const owned = socketsByUserId.get(userId) ?? new Set<string>();
       owned.add(socket.id);
       socketsByUserId.set(userId, owned);
     }
 
-    // 3. solo los ADMIN entran a la sala que recibe los avisos
+    // 3º solo los ADMIN entran a la sala que recibe los avisos.
     if (role === "ADMIN") {
       void socket.join(ADMINS_ROOM);
     }
@@ -119,19 +118,40 @@ export function initRealtime(httpServer: HttpServer): SocketIOServer {
   return io;
 }
 
-// notyfyOrderDelivered = avisar pedido entregado
+// notifyOrderDelivered = avisar pedido entregado: emite `order:delivered` a la sala `admins`, sin los sockets de quien entregó.
 export function notifyOrderDelivered(
   payload: OrderDeliveredPayload,
   deliveredByUserId?: string | null,
 ): void {
-  // sin servidor iniciado no hay a quien avisar no es un error
+  // Sin servidor iniciado no hay a quién avisar: no es un error.
   if (!io) return;
-
   try {
     const excluded = deliveredByUserId
       ? [...(socketsByUserId.get(deliveredByUserId) ?? new Set<string>())]
       : [];
-    // .except() deja fuera justo los sockets de quien marcó la entrega
+    // `.except()` deja fuera justo los sockets de quien marcó la entrega.
     io.to(ADMINS_ROOM).except(excluded).emit(ORDER_DELIVERED_EVENT, payload);
-  } catch {}
+  } catch {
+    // Una notificación nunca debe romper el cambio de estado.
+  }
+}
+
+/**
+ * Avisa a los administradores conectados que nacieron
+ * notificaciones persistentes nuevas (faltantes de stock). Solo
+ * van las RECIÉN creadas: las que ya existían el panel ya las tiene
+ * por `GET /api/notifications`. A diferencia de la entrega, aquí
+ * NO se excluye a quien creó o editó el pedido: el faltante le
+ * importa también a quien lo capturó.
+ */
+// notifyStockShortage = avisar faltante de stock: emite `notification:created` a la sala `admins`, sin excluir a nadie.
+export function notifyStockShortage(notifications: StockNotification[]): void {
+  // Sin servidor iniciado o sin notificaciones nuevas no hay nada que avisar.
+  if (!io || notifications.length === 0) return;
+  try {
+    const payload: NotificationCreatedPayload = { notifications };
+    io.to(ADMINS_ROOM).emit(NOTIFICATION_CREATED_EVENT, payload);
+  } catch {
+    // Una notificación nunca debe romper la creación del pedido.
+  }
 }

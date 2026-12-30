@@ -41,7 +41,7 @@ export class CashMovementEntity {
   concept!: string;
 
   /** Monto en centavos, siempre > 0 (el signo lo da `type`). */
-  @Column({ type: "int", name: "amount_acents" })
+  @Column({ type: "int", name: "amount_cents" })
   amountCents!: number;
 
   @Column({
@@ -57,6 +57,17 @@ export class CashMovementEntity {
 
   @Column({ type: "uuid", nullable: true, name: "credit_payment_id" })
   creditPaymentId!: string | null;
+
+  @Column({ type: "uuid", nullable: true, name: "bank_account_id" })
+  bankAccountId!: string | null;
+
+  @Column({
+    type: "varchar",
+    length: 160,
+    nullable: true,
+    name: "bank_account_label",
+  })
+  bankAccountLabel!: string | null;
 
   @Column({ type: "uuid", nullable: true, name: "created_by_user_id" })
   createdByUserId!: string | null;

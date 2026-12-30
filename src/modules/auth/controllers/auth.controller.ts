@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import type {
+  AdminSetPasswordDto,
   ChangePasswordDto,
   LoginDto,
   RegisterUserDto,
@@ -18,8 +19,10 @@ import {
   requestPasswordReset,
   resendVerification,
   resetPassword,
+  setUserPasswordAsAdmin,
   updateMyProfile,
   verifyEmail,
+  verifyEmailManually,
 } from "../services/auth.service.js";
 import type { SessionMeta } from "../types/auth.types.js";
 import {
@@ -33,6 +36,7 @@ import type {
   VerifyEmailDto,
 } from "../dtos/verify-email.dto.js";
 import type { UpdateMyProfileDto } from "../dtos/update-my-profile.dto.js";
+import type { IdParamDto } from "../../../common/dtos/id-param.dto.js";
 
 function sessionMeta(req: Request): SessionMeta {
   return { userAgent: req.get("user-agent")!, ip: req.ip! };
@@ -147,5 +151,34 @@ export const updateMyProfileController = async (
 ): Promise<void> => {
   res.json(
     await updateMyProfile(getAuthUser(res).id, req.body as UpdateMyProfileDto),
+  );
+};
+
+// ---------------------------------------------------------------------------------------------------------------
+// verifyEmailManuallyController = controlador de verificación
+// manual: el ADMIN que verifica sale del token, nunca del body.
+export const verifyEmailManuallyController = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  const params = req.params as unknown as IdParamDto;
+  res.json(await verifyEmailManually(params.id, getAuthUser(res).id));
+};
+
+// setUserPasswordAsAdminController = controlador de poner contraseña
+// como ADMIN: quién lo hace sale del token, nunca del body, y la
+// contraseña nueva solo viaja en el body de la petición (nunca se
+// devuelve ni se registra en logs).
+export const setUserPasswordAsAdminController = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  const params = req.params as unknown as IdParamDto;
+  res.json(
+    await setUserPasswordAsAdmin(
+      params.id,
+      getAuthUser(res).id,
+      req.body as AdminSetPasswordDto,
+    ),
   );
 };

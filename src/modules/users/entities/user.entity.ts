@@ -73,4 +73,28 @@ export class UserEntity {
 
   @Column({ type: "timestamptz", nullable: true })
   emailVerifiedAt!: Date | null;
+
+  /**
+   * Quién verificó el correo A MANO (un ADMIN, desde el panel,
+   * cuando el enlace por email no llega). Null si se verificó con
+   * el enlace, si la cuenta es anterior a la verificación o si aún
+   * no se verifica. Es el registro de auditoría de la verificación
+   * manual: el «cuándo» es `emailVerifiedAt`.
+   */
+  @Column({ type: "uuid", nullable: true })
+  emailVerifiedByUserId!: string | null;
+
+  /**
+   * Auditoría del último cambio de contraseña hecho por un ADMIN
+   * (`PATCH /auth/admin/users/:id/password`, sin pedir la anterior):
+   * quién lo hizo y cuándo. Null si ningún ADMIN ha puesto la
+   * contraseña de esta cuenta (el cambio propio y el enlace de
+   * restablecimiento no tocan estas columnas). Mismo patrón que
+   * `emailVerifiedByUserId`: uuid suelto, sin llave foránea.
+   */
+  @Column({ type: "uuid", nullable: true })
+  adminPasswordChangedByUserId!: string | null;
+
+  @Column({ type: "timestamptz", nullable: true })
+  adminPasswordChangedAt!: Date | null;
 }
